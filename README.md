@@ -10,6 +10,7 @@ It was validated on:
 - Lenovo Legion Pro 7 class hardware
 - Wi-Fi device `14c3:7927`
 - Bluetooth USB device `0489:e0fa`
+- real WPA2 association, DHCP lease, DNS resolution, and HTTP traffic on `wlo1`
 
 ## Symptoms
 
@@ -84,6 +85,16 @@ Expected result:
   - `WM Firmware Version: ...`
   - `wlo1: renamed from wlan0`
 
+Optional connection tuning after the link comes up:
+
+```bash
+nmcli connection modify <ssid> connection.auth-retries 3
+nmcli connection modify <ssid> 802-11-wireless.powersave 2
+```
+
+Those settings were useful on the validated machine to make post-association
+traffic more reliable.
+
 ## Rollback
 
 To restore the original Ubuntu modules:
@@ -128,4 +139,3 @@ as `wlo1`.
 
 - https://github.com/jetm/mediatek-mt7927-dkms
 - https://github.com/openwrt/mt76/issues/927
-
