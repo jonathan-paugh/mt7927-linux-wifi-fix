@@ -21,7 +21,10 @@
 
 #include <net/bluetooth/bluetooth.h>
 #include <net/bluetooth/hci_core.h>
+#if __has_include(<net/bluetooth/hci_drv.h>)
 #include <net/bluetooth/hci_drv.h>
+#define HAVE_HCI_DRV 1
+#endif
 
 #include "btintel.h"
 #include "btbcm.h"
@@ -3902,6 +3905,7 @@ static const struct file_operations force_poll_sync_fops = {
 	.llseek		= default_llseek,
 };
 
+#ifdef HAVE_HCI_DRV
 #define BTUSB_HCI_DRV_OP_SUPPORTED_ALTSETTINGS \
 		hci_opcode_pack(HCI_DRV_OGF_DRIVER_SPECIFIC, 0x0000)
 #define BTUSB_HCI_DRV_SUPPORTED_ALTSETTINGS_SIZE	0
@@ -4031,6 +4035,7 @@ static struct hci_drv btusb_hci_drv = {
 	.specific_handler_count	= ARRAY_SIZE(btusb_hci_drv_specific_handlers),
 	.specific_handlers	= btusb_hci_drv_specific_handlers,
 };
+#endif
 
 static int btusb_probe(struct usb_interface *intf,
 		       const struct usb_device_id *id)
@@ -4181,7 +4186,9 @@ static int btusb_probe(struct usb_interface *intf,
 	hdev->send    = btusb_send_frame;
 	hdev->notify  = btusb_notify;
 	hdev->wakeup  = btusb_wakeup;
+#ifdef HAVE_HCI_DRV
 	hdev->hci_drv = &btusb_hci_drv;
+#endif
 
 #ifdef CONFIG_PM
 	err = btusb_config_oob_wake(hdev);
