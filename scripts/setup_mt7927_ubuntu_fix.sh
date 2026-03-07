@@ -7,14 +7,11 @@ Usage: sudo ./scripts/setup_mt7927_ubuntu_fix.sh
 
 Optional environment variables:
   KVER=<kernel-version>     Build/install for a specific kernel.
-  UPSTREAM_REPO=<git-url>   Override the upstream MT7927 DKMS repository.
-  WORKDIR=<path>            Override the temporary clone/build directory.
+  SOURCE_TREE=<path>        Override the local patched driver source tree.
   SKIP_HW_CHECK=1           Skip the MT7927 hardware presence check.
 
 This installer:
-  - clones the upstream MT7927 DKMS project
-  - installs its source tree into /usr/src
-  - applies the Ubuntu 6.14 compatibility patch from this repo
+  - copies the vendored patched MT7927 driver source tree into /usr/src
   - builds and installs the driver through DKMS
   - overlays the resulting modules into /lib/modules/<kernel>/updates/mt76
 EOF
@@ -23,11 +20,9 @@ EOF
 KVER="${KVER:-$(uname -r)}"
 PKG_NAME="mediatek-mt7927"
 PKG_VER="2.4"
-UPSTREAM_REPO="${UPSTREAM_REPO:-https://github.com/jetm/mediatek-mt7927-dkms.git}"
-WORKDIR="${WORKDIR:-$(pwd)/.work/mediatek-mt7927-dkms}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-PATCH_FILE="${REPO_ROOT}/patches/ubuntu-6.14-mt7927-wifi-only.patch"
+SOURCE_TREE="${SOURCE_TREE:-${REPO_ROOT}/vendor/${PKG_NAME}-${PKG_VER}}"
 INSTALL_ROOT="/usr/src/${PKG_NAME}-${PKG_VER}"
 MODULE_ROOT="/lib/modules/${KVER}"
 SKIP_HW_CHECK="${SKIP_HW_CHECK:-0}"
@@ -75,8 +70,6 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 	exit 0
 fi
 
-require_cmd git
-require_cmd patch
 require_cmd zstd
 require_cmd sudo
 
@@ -91,30 +84,18 @@ run_sudo apt-get install -y \
 	build-essential \
 	curl \
 	dkms \
-	git \
 	linux-headers-"${KVER}" \
-	patch \
 	python3 \
 	zstd
 
-mkdir -p "$(dirname "${WORKDIR}")"
-
-if [[ ! -d "${WORKDIR}/.git" ]]; then
-	git clone --depth 1 "${UPSTREAM_REPO}" "${WORKDIR}"
-fi
-
-pushd "${WORKDIR}" >/dev/null
-make download
-make sources
-run_sudo make install
-popd >/dev/null
-
-if [[ ! -d "${INSTALL_ROOT}" ]]; then
-	echo "expected installed source tree missing: ${INSTALL_ROOT}" >&2
+if [[ ! -d "${SOURCE_TREE}" ]]; then
+	echo "missing source tree: ${SOURCE_TREE}" >&2
 	exit 1
 fi
 
-run_sudo patch -N -p1 -d "${INSTALL_ROOT}" < "${PATCH_FILE}" || true
+run_sudo rm -rf "${INSTALL_ROOT}"
+run_sudo mkdir -p "$(dirname "${INSTALL_ROOT}")"
+run_sudo cp -a "${SOURCE_TREE}" "${INSTALL_ROOT}"
 
 run_sudo dkms remove -m "${PKG_NAME}" -v "${PKG_VER}" --all || true
 run_sudo dkms add -m "${PKG_NAME}" -v "${PKG_VER}"

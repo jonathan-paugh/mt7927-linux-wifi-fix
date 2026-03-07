@@ -6,8 +6,8 @@ through the `mt7925e` driver.
 
 The repository contains:
 
-- an end-to-end installer that fetches the upstream MT7927 DKMS source,
-  applies the Ubuntu `6.14` compatibility patch, builds it, and installs it
+- a vendored patched MT7927 driver source snapshot under `vendor/`
+- an end-to-end installer that builds and installs that local source tree
 - a rollback script that restores the previous module files
 - a validation script that confirms traffic is actually leaving over the Wi-Fi
   interface
@@ -75,10 +75,11 @@ already-existing but incomplete MT7927 backport with a newer working one.
 
 This repository fixes all of the remaining gaps:
 
-1. Start from `jetm/mediatek-mt7927-dkms`, which is newer than the earlier local
-   backport attempt.
-2. Apply Ubuntu `6.14` compatibility changes and build Wi-Fi-only modules.
-3. Install the new modules where Ubuntu will actually prefer them at load time.
+1. Vendor a newer MT7927-capable driver base derived from
+   `jetm/mediatek-mt7927-dkms`.
+2. Keep the Ubuntu `6.14` compatibility changes already applied in-tree.
+3. Build that local patched source and install the modules where Ubuntu will
+   actually prefer them at load time.
 
 ## What The Fix Changes
 
@@ -105,7 +106,10 @@ This repository fixes all of the remaining gaps:
   - what existed before this repo, and how this fix differs from the earlier
     non-working attempt
 - `patches/ubuntu-6.14-mt7927-wifi-only.patch`
-  - Ubuntu `6.14` compatibility layer applied to the upstream MT7927 DKMS tree
+  - reference diff showing the Ubuntu `6.14` compatibility changes that were
+    applied to the vendored source snapshot
+- `vendor/mediatek-mt7927-2.4`
+  - vendored patched driver source tree used by the installer
 - `scripts/setup_mt7927_ubuntu_fix.sh`
   - one-command installer
 - `scripts/rollback_mt7927_ubuntu_fix.sh`
@@ -147,7 +151,8 @@ Run:
 sudo ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
 
-For the full walkthrough, including prerequisites and rollback, see
+For the full walkthrough, including prerequisites, rollback, and the local
+source-tree layout, see
 [`INSTALL.md`](INSTALL.md).
 
 After the script completes, verify:
@@ -230,10 +235,8 @@ even when public ICMP still showed intermittent loss.
 ## Notes
 
 - This repository targets Ubuntu `24.04` with kernel `6.14.x`.
-- The installer fetches the upstream MT7927 DKMS source from GitHub at install
-  time, so you need temporary working internet during setup.
 - The setup script installs `dkms`, kernel headers, `zstd`, `curl`, `python3`,
-  `git`, and `patch` if needed.
+  and other build prerequisites if needed.
 - The script keeps backups as `*.orig-codex` beside the replaced modules.
 - Secure Boot was disabled on the validated machine. If Secure Boot is enabled on
   your system, unsigned modules may need enrollment or signing changes.
@@ -255,11 +258,11 @@ driver. The remaining failure was that the older backport still stalled during
 firmware initialization.
 
 The working fix replaced that older custom stack with a newer MT7927-capable
-driver base, backported the necessary Ubuntu `6.14` kernel API adjustments, and
-made sure the resulting modules were installed in the exact `updates/mt76` path
-that Ubuntu prefers over the in-tree copy. Once that newer replacement won the
-module load order, firmware initialization completed and the adapter registered
-as `wlo1`.
+driver base, kept the Ubuntu `6.14` kernel API adjustments in a vendored local
+source tree, and made sure the resulting modules were installed in the exact
+`updates/mt76` path that Ubuntu prefers over the in-tree copy. Once that newer
+replacement won the module load order, firmware initialization completed and the
+adapter registered as `wlo1`.
 
 ## Upstream Base And References
 

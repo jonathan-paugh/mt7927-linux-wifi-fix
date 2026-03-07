@@ -36,6 +36,10 @@ This repository replaces the earlier non-working backport with a newer MT7927
 driver base from `jetm/mediatek-mt7927-dkms`, then adds the Ubuntu `6.14`
 compatibility layer needed to build and install it cleanly on Ubuntu `24.04`.
 
+Unlike the earlier documentation version of this repo, the repository is now
+self-contained: it vendors the patched driver source snapshot directly under
+`vendor/mediatek-mt7927-2.4`, and the installer builds from that local tree.
+
 The fix also handles Ubuntu's module precedence correctly by placing the working
 modules in `/lib/modules/<kernel>/updates/mt76`, which is where the system was
 already preferring to load custom copies from.

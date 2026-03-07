@@ -5,17 +5,20 @@ exposed as PCI ID `14c3:7927`.
 
 ## What This Repo Installs
 
-This repository does not vendor the full upstream driver source tree.
+This repository now includes the patched driver source tree directly under:
+
+`vendor/mediatek-mt7927-2.4`
+
+The installer therefore does not depend on an earlier local `wifi_module`
+attempt, and it does not need to fetch the MT7927 driver tree from GitHub at
+install time.
 
 Instead, the installer:
 
-1. clones the upstream MT7927 DKMS project
-2. downloads its sources
-3. installs that source tree into `/usr/src/mediatek-mt7927-2.4`
-4. applies this repo's Ubuntu `6.14` compatibility patch
-5. builds and installs the modules through DKMS
-6. overlays the resulting modules into `/lib/modules/<kernel>/updates/mt76`
-7. refreshes `depmod` and `initramfs`
+1. copies the vendored patched driver tree into `/usr/src/mediatek-mt7927-2.4`
+2. builds and installs the modules through DKMS
+3. overlays the resulting modules into `/lib/modules/<kernel>/updates/mt76`
+4. refreshes `depmod` and `initramfs`
 
 That last overlay step matters because Ubuntu prefers `updates/mt76` over a
 plain DKMS location in `updates/dkms`.
@@ -25,8 +28,8 @@ plain DKMS location in `updates/dkms`.
 - Use Ubuntu `24.04` with a `6.14.x` kernel.
 - Make sure Secure Boot is disabled, or be prepared to sign/enroll custom
   kernel modules.
-- Have temporary internet access that does not depend on the broken Wi-Fi card.
-  Ethernet or USB tethering is fine.
+- Have temporary internet access for `apt` package installation if the required
+  build dependencies are not already present. Ethernet or USB tethering is fine.
 - Confirm the device is the expected one:
 
 ```bash
@@ -50,17 +53,26 @@ override it:
 sudo KVER=<kernel-version> ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
 
+If you intentionally want to prepare another root filesystem or package the
+driver tree on a machine that does not currently have the hardware present:
+
+```bash
+sudo SKIP_HW_CHECK=1 ./scripts/setup_mt7927_ubuntu_fix.sh
+```
+
 ## What To Expect
 
 The installer will:
 
 - install build dependencies with `apt`
-- clone `jetm/mediatek-mt7927-dkms`
-- install its source tree into `/usr/src/mediatek-mt7927-2.4`
-- patch that source tree using `patches/ubuntu-6.14-mt7927-wifi-only.patch`
+- copy the vendored source tree from `vendor/mediatek-mt7927-2.4`
+- install that source tree into `/usr/src/mediatek-mt7927-2.4`
 - build and install the DKMS package
 - copy the resulting modules into `/lib/modules/<kernel>/updates/mt76`
 - reload `mt7925e`
+
+The compatibility changes are already present in the vendored tree. The patch
+file is kept in the repo only as a reference diff.
 
 ## Verify
 
@@ -126,3 +138,5 @@ module dependencies, rebuilds the initramfs, and reloads `mt7925e`.
 - The fix is validated on Ubuntu `24.04` with kernel `6.14.x`.
 - Some intermittent public ICMP loss may still exist even when Wi-Fi is
   otherwise usable for DHCP, DNS, and HTTP traffic.
+- The vendored source snapshot is derived from `jetm/mediatek-mt7927-dkms` plus
+  the Ubuntu `6.14` compatibility changes needed on the validated system.
