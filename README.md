@@ -111,9 +111,6 @@ This repository fixes all of the remaining gaps:
 - `FIRMWARE.md`
   - how to extract and install the required MT6639 Wi-Fi firmware from a
     user-supplied Windows package
-- `HISTORY.md`
-  - what existed before this repo, and how this fix differs from the earlier
-    non-working attempt
 - `patches/ubuntu-6.14-mt7927-wifi-only.patch`
   - reference diff showing the Ubuntu `6.14` compatibility changes that were
     applied to the vendored source snapshot
@@ -129,32 +126,6 @@ This repository fixes all of the remaining gaps:
   - restore the previous module state
 - `scripts/validate_wifi_path.sh`
   - verify that Wi-Fi, not some other default route, is carrying traffic
-
-## Historical Context
-
-Before this repository existed, the machine already had a serious in-progress
-`wifi_module` attempt in a separate local working directory.
-
-That earlier project matters because it means the final fix here was not starting
-from zero. It had already:
-
-- patched the `mt76/mt7925e` stack to bind to PCI ID `14c3:7927`
-- installed custom modules into `/lib/modules/<kernel>/updates/mt76`
-- added MT6639 firmware handling
-- documented the failing firmware-download path in `STATUS.md` and
-  `diag/install-last.log`
-
-Its failure mode was still the same critical wall:
-
-- driver binds
-- hardware registers are reachable
-- firmware download starts
-- `PATCH_SEM_CONTROL` / patch semaphore times out
-- initialization aborts before a Wi-Fi interface is registered
-
-This repository's working result therefore should be understood as a replacement
-for that earlier non-working backport, not as the first ever MT7927 experiment on
-the machine.
 
 ## Quick Start
 
@@ -284,6 +255,3 @@ adapter registered as `wlo1`.
 
 - https://github.com/jetm/mediatek-mt7927-dkms
 - https://github.com/openwrt/mt76/issues/927
-
-Additional background for the earlier local attempt is summarized in
-[`HISTORY.md`](HISTORY.md).
