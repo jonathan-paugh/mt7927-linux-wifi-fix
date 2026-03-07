@@ -1,0 +1,286 @@
+diff --git a/dkms.conf b/dkms.conf
+index a663197..244fa1f 100644
+--- a/dkms.conf
++++ b/dkms.conf
+@@ -6,44 +6,26 @@ _LLVM="$(grep -qs '^CONFIG_CC_IS_CLANG=y' ${kernel_source_dir}/.config && echo L
+ _KDIR="${kernel_source_dir}"
+ _BUILD="${dkms_tree}/${PACKAGE_NAME}/${PACKAGE_VERSION}/build"
+ 
+-MAKE[0]="if ! grep -q 'MT6639' ${kernel_source_dir}/drivers/bluetooth/btmtk.h 2>/dev/null; then make ${_LLVM} -C ${_KDIR} M=${_BUILD}/drivers/bluetooth modules; fi && make ${_LLVM} -C ${_KDIR} M=${_BUILD}/mt76 modules"
++MAKE[0]="make ${_LLVM} -C ${_KDIR} M=${_BUILD}/mt76 modules"
+ 
+-# Bluetooth modules
+-BUILT_MODULE_NAME[0]="btusb"
+-BUILT_MODULE_LOCATION[0]="drivers/bluetooth"
++BUILT_MODULE_NAME[0]="mt76"
++BUILT_MODULE_LOCATION[0]="mt76"
+ DEST_MODULE_LOCATION[0]="/updates/dkms/"
+ 
+-BUILT_MODULE_NAME[1]="btmtk"
+-BUILT_MODULE_LOCATION[1]="drivers/bluetooth"
++BUILT_MODULE_NAME[1]="mt76-connac-lib"
++BUILT_MODULE_LOCATION[1]="mt76"
+ DEST_MODULE_LOCATION[1]="/updates/dkms/"
+ 
+-# WiFi modules
+-BUILT_MODULE_NAME[2]="mt76"
++BUILT_MODULE_NAME[2]="mt792x-lib"
+ BUILT_MODULE_LOCATION[2]="mt76"
+ DEST_MODULE_LOCATION[2]="/updates/dkms/"
+ 
+-BUILT_MODULE_NAME[3]="mt76-connac-lib"
+-BUILT_MODULE_LOCATION[3]="mt76"
++BUILT_MODULE_NAME[3]="mt7925-common"
++BUILT_MODULE_LOCATION[3]="mt76/mt7925"
+ DEST_MODULE_LOCATION[3]="/updates/dkms/"
+ 
+-BUILT_MODULE_NAME[4]="mt792x-lib"
+-BUILT_MODULE_LOCATION[4]="mt76"
++BUILT_MODULE_NAME[4]="mt7925e"
++BUILT_MODULE_LOCATION[4]="mt76/mt7925"
+ DEST_MODULE_LOCATION[4]="/updates/dkms/"
+ 
+-BUILT_MODULE_NAME[5]="mt7921-common"
+-BUILT_MODULE_LOCATION[5]="mt76/mt7921"
+-DEST_MODULE_LOCATION[5]="/updates/dkms/"
+-
+-BUILT_MODULE_NAME[6]="mt7921e"
+-BUILT_MODULE_LOCATION[6]="mt76/mt7921"
+-DEST_MODULE_LOCATION[6]="/updates/dkms/"
+-
+-BUILT_MODULE_NAME[7]="mt7925-common"
+-BUILT_MODULE_LOCATION[7]="mt76/mt7925"
+-DEST_MODULE_LOCATION[7]="/updates/dkms/"
+-
+-BUILT_MODULE_NAME[8]="mt7925e"
+-BUILT_MODULE_LOCATION[8]="mt76/mt7925"
+-DEST_MODULE_LOCATION[8]="/updates/dkms/"
+-
+ AUTOINSTALL="yes"
+diff --git a/mt76/Kbuild b/mt76/Kbuild
+index 4be0fd2..0b71e86 100644
+--- a/mt76/Kbuild
++++ b/mt76/Kbuild
+@@ -1,7 +1,6 @@
+ obj-m += mt76.o
+ obj-m += mt76-connac-lib.o
+ obj-m += mt792x-lib.o
+-obj-m += mt7921/
+ obj-m += mt7925/
+ 
+ mt76-y := \
+diff --git a/mt76/dma.c b/mt76/dma.c
+index 42da79c..4d356ae 100644
+--- a/mt76/dma.c
++++ b/mt76/dma.c
+@@ -811,10 +811,12 @@ mt76_dma_alloc_queue(struct mt76_dev *dev, struct mt76_queue *q,
+ 
+ 	if (mt76_queue_is_wed_rro_ind(q))
+ 		size = sizeof(struct mt76_wed_rro_desc);
++#if IS_ENABLED(CONFIG_MT76_NPU)
+ 	else if (mt76_queue_is_npu_tx(q))
+ 		size = sizeof(struct airoha_npu_tx_dma_desc);
+ 	else if (mt76_queue_is_npu_rx(q))
+ 		size = sizeof(struct airoha_npu_rx_dma_desc);
++#endif
+ 	else
+ 		size = sizeof(struct mt76_desc);
+ 
+diff --git a/mt76/mt76.h b/mt76/mt76.h
+index 829e65f..2e8c8ed 100644
+--- a/mt76/mt76.h
++++ b/mt76/mt76.h
+@@ -13,7 +13,12 @@
+ #include <linux/leds.h>
+ #include <linux/usb.h>
+ #include <linux/average.h>
++#if IS_ENABLED(CONFIG_MT76_NPU)
+ #include <linux/soc/airoha/airoha_offload.h>
++#else
++struct airoha_ppe_dev;
++struct airoha_npu;
++#endif
+ #include <linux/soc/mediatek/mtk_wed.h>
+ #include <net/mac80211.h>
+ #include <net/page_pool/helpers.h>
+@@ -1709,6 +1714,7 @@ static inline int mt76_npu_net_setup_tc(struct ieee80211_hw *hw,
+ }
+ #endif /* CONFIG_MT76_NPU */
+ 
++#ifdef CONFIG_MT76_NPU
+ static inline bool mt76_npu_device_active(struct mt76_dev *dev)
+ {
+ 	return !!rcu_access_pointer(dev->mmio.npu);
+@@ -1734,6 +1740,17 @@ static inline int mt76_npu_get_msg(struct airoha_npu *npu, int ifindex,
+ 	return airoha_npu_wlan_get_msg(npu, ifindex, cmd, val, sizeof(*val),
+ 				       gfp);
+ }
++#else
++static inline bool mt76_npu_device_active(struct mt76_dev *dev)
++{
++	return false;
++}
++
++static inline bool mt76_ppe_device_active(struct mt76_dev *dev)
++{
++	return false;
++}
++#endif
+ 
+ static inline void mt76_testmode_reset(struct mt76_phy *phy, bool disable)
+ {
+@@ -2004,9 +2021,9 @@ int mt76_create_page_pool(struct mt76_dev *dev, struct mt76_queue *q);
+ static inline void mt76_put_page_pool_buf(void *buf, bool allow_direct)
+ {
+ 	struct page *page = virt_to_head_page(buf);
++	struct page_pool *pool = netmem_get_pp(page_to_netmem(page));
+ 
+-	page_pool_put_full_page(pp_page_to_nmdesc(page)->pp, page,
+-				allow_direct);
++	page_pool_put_full_page(pool, page, allow_direct);
+ }
+ 
+ static inline void *
+diff --git a/mt76/mt7925/init.c b/mt76/mt7925/init.c
+index 3570b83..de1a32a 100644
+--- a/mt76/mt7925/init.c
++++ b/mt76/mt7925/init.c
+@@ -286,7 +286,7 @@ int mt7925_register_device(struct mt792x_dev *dev)
+ 	dev->mphy.hw->wiphy->available_antennas_rx = dev->mphy.chainmask;
+ 	dev->mphy.hw->wiphy->available_antennas_tx = dev->mphy.chainmask;
+ 
+-	queue_work(system_percpu_wq, &dev->init_work);
++	queue_work(system_wq, &dev->init_work);
+ 
+ 	return 0;
+ }
+diff --git a/mt76/mt7925/main.c b/mt76/mt7925/main.c
+index db2af0d..9f7cf73 100644
+--- a/mt76/mt7925/main.c
++++ b/mt76/mt7925/main.c
+@@ -5,6 +5,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/pci.h>
+ #include <linux/module.h>
++#include <linux/version.h>
+ #include <linux/ctype.h>
+ #include <net/ipv6.h>
+ #include "mt7925.h"
+@@ -827,6 +828,13 @@ static int mt7925_config(struct ieee80211_hw *hw, int radio_idx, u32 changed)
+ 	return ret;
+ }
+ 
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
++static int mt7925_config_compat(struct ieee80211_hw *hw, u32 changed)
++{
++	return mt7925_config(hw, 0, changed);
++}
++#endif
++
+ static void mt7925_configure_filter(struct ieee80211_hw *hw,
+ 				    unsigned int changed_flags,
+ 				    unsigned int *total_flags,
+@@ -1275,6 +1283,13 @@ static int mt7925_set_rts_threshold(struct ieee80211_hw *hw, int radio_idx,
+ 	return 0;
+ }
+ 
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
++static int mt7925_set_rts_threshold_compat(struct ieee80211_hw *hw, u32 val)
++{
++	return mt7925_set_rts_threshold(hw, 0, val);
++}
++#endif
++
+ static int
+ mt7925_ampdu_action(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+ 		    struct ieee80211_ampdu_params *params)
+@@ -1510,6 +1525,26 @@ mt7925_set_antenna(struct ieee80211_hw *hw, int radio_idx,
+ 	return 0;
+ }
+ 
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
++static int mt7925_get_antenna_compat(struct ieee80211_hw *hw,
++				     u32 *tx_ant, u32 *rx_ant)
++{
++	return mt76_get_antenna(hw, 0, tx_ant, rx_ant);
++}
++
++static int mt7925_set_antenna_compat(struct ieee80211_hw *hw,
++				     u32 tx_ant, u32 rx_ant)
++{
++	return mt7925_set_antenna(hw, 0, tx_ant, rx_ant);
++}
++
++static void mt7925_set_coverage_class_compat(struct ieee80211_hw *hw,
++					     s16 coverage_class)
++{
++	mt792x_set_coverage_class(hw, 0, coverage_class);
++}
++#endif
++
+ #ifdef CONFIG_PM
+ static int mt7925_suspend(struct ieee80211_hw *hw,
+ 			  struct cfg80211_wowlan *wowlan)
+@@ -2226,7 +2261,11 @@ const struct ieee80211_ops mt7925_ops = {
+ 	.stop = mt792x_stop,
+ 	.add_interface = mt7925_add_interface,
+ 	.remove_interface = mt792x_remove_interface,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
++	.config = mt7925_config_compat,
++#else
+ 	.config = mt7925_config,
++#endif
+ 	.conf_tx = mt7925_conf_tx,
+ 	.configure_filter = mt7925_configure_filter,
+ 	.start_ap = mt7925_start_ap,
+@@ -2239,7 +2278,11 @@ const struct ieee80211_ops mt7925_ops = {
+ 	.ipv6_addr_change = mt7925_ipv6_addr_change,
+ #endif /* CONFIG_IPV6 */
+ 	.ampdu_action = mt7925_ampdu_action,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
++	.set_rts_threshold = mt7925_set_rts_threshold_compat,
++#else
+ 	.set_rts_threshold = mt7925_set_rts_threshold,
++#endif
+ 	.wake_tx_queue = mt76_wake_tx_queue,
+ 	.release_buffered_frames = mt76_release_buffered_frames,
+ 	.channel_switch_beacon = mt7925_channel_switch_beacon,
+@@ -2251,9 +2294,15 @@ const struct ieee80211_ops mt7925_ops = {
+ 	.get_tsf = mt792x_get_tsf,
+ 	.set_tsf = mt792x_set_tsf,
+ 	.get_survey = mt76_get_survey,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
++	.get_antenna = mt7925_get_antenna_compat,
++	.set_antenna = mt7925_set_antenna_compat,
++	.set_coverage_class = mt7925_set_coverage_class_compat,
++#else
+ 	.get_antenna = mt76_get_antenna,
+ 	.set_antenna = mt7925_set_antenna,
+ 	.set_coverage_class = mt792x_set_coverage_class,
++#endif
+ 	.hw_scan = mt7925_hw_scan,
+ 	.cancel_hw_scan = mt7925_cancel_hw_scan,
+ 	.sta_statistics = mt792x_sta_statistics,
+diff --git a/mt76/mt792x_core.c b/mt76/mt792x_core.c
+index 4630333..77a5d08 100644
+--- a/mt76/mt792x_core.c
++++ b/mt76/mt792x_core.c
+@@ -305,7 +305,7 @@ EXPORT_SYMBOL_GPL(mt792x_tx_worker);
+ 
+ void mt792x_roc_timer(struct timer_list *timer)
+ {
+-	struct mt792x_phy *phy = timer_container_of(phy, timer, roc_timer);
++	struct mt792x_phy *phy = from_timer(phy, timer, roc_timer);
+ 
+ 	ieee80211_queue_work(phy->mt76->hw, &phy->roc_work);
+ }
+@@ -313,7 +313,7 @@ EXPORT_SYMBOL_GPL(mt792x_roc_timer);
+ 
+ void mt792x_csa_timer(struct timer_list *timer)
+ {
+-	struct mt792x_vif *mvif = timer_container_of(mvif, timer, csa_timer);
++	struct mt792x_vif *mvif = from_timer(mvif, timer, csa_timer);
+ 
+ 	ieee80211_queue_work(mvif->phy->mt76->hw, &mvif->csa_work);
+ }
+
