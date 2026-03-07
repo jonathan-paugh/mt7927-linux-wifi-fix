@@ -3,6 +3,23 @@
 This repository includes a working Bluetooth fix for the MT7927 / MT6639 combo
 module on Ubuntu `24.04` with kernel `6.14.x`.
 
+## Current State
+
+Validated on the original test machine:
+
+- USB device present as `0489:e0fa`
+- `hci0` comes up with a non-zero public address
+- `bluetoothctl show` reports a default controller
+- repeated discovery scans work
+- rollback back to stock works
+- re-applying the fix after rollback also works
+
+Not yet fully validated:
+
+- pairing with multiple real devices
+- audio streaming stability
+- suspend/resume behavior
+
 ## What Failed On Stock Ubuntu
 
 On the validated system, stock Ubuntu Bluetooth showed all of these:
@@ -45,6 +62,13 @@ Or do it in one step:
 sudo FIRMWARE_SOURCE=/path/to/vendor-windows-package ./scripts/setup_mt7927_bluetooth_fix.sh
 ```
 
+Supported installer options:
+
+```bash
+sudo KVER=<kernel-version> FIRMWARE_SOURCE=/path/to/vendor-windows-package ./scripts/setup_mt7927_bluetooth_fix.sh
+sudo SOURCE_TREE=/path/to/bluetooth-source FIRMWARE_SOURCE=/path/to/vendor-windows-package ./scripts/setup_mt7927_bluetooth_fix.sh
+```
+
 ## Verify
 
 ```bash
@@ -60,23 +84,15 @@ Good signs:
 - `bluetoothctl show` reports a default controller
 - nearby devices appear during scanning
 
+## Persistence
+
+- The Bluetooth fix should survive normal reboots on the current kernel.
+- The Bluetooth modules are installed per-kernel rather than through DKMS.
+- After a kernel upgrade, rerun `./scripts/setup_mt7927_bluetooth_fix.sh` for
+  the new kernel.
+
 ## Rollback
 
 ```bash
 sudo ./scripts/rollback_mt7927_bluetooth_fix.sh
 ```
-
-## Current Confidence
-
-Validated so far:
-
-- controller bring-up from a stock-broken baseline
-- repeated discovery scans
-- rollback back to stock
-- successful re-application after rollback
-
-Not yet fully validated:
-
-- pairing with multiple real devices
-- audio streaming stability
-- suspend/resume behavior
