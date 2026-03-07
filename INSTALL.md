@@ -95,6 +95,14 @@ nmcli connection up "<ssid>"
 If Ethernet is active on the same LAN, it can mask Wi-Fi validation. Disconnect
 Ethernet while testing or bind test traffic explicitly to `wlo1`.
 
+## Persistence
+
+- Wi-Fi is installed through DKMS, so it should survive normal reboots and be
+  rebuilt for future kernel updates.
+- The separate Bluetooth fix survives normal reboots on the current kernel, but
+  it is installed per-kernel rather than through DKMS. If you move to a new
+  kernel, rerun the Bluetooth setup script for that kernel.
+
 ## Rollback
 
 ```bash

@@ -62,6 +62,11 @@ Healthy signs:
 ## Useful Context
 
 - If Ethernet is active on the same LAN, disconnect it while validating Wi-Fi.
+- Wi-Fi is installed through DKMS, so it should persist across normal reboots
+  and future kernel updates for this package.
+- The separate Bluetooth fix is expected to persist across normal reboots on
+  the current kernel, but its modules are installed per-kernel and may need the
+  Bluetooth setup script to be rerun after a kernel upgrade.
 - If `iw reg get` still shows `country 00`, fix the regulatory country on the
   AP/client side before final performance tuning.
 - If association is still flaky on a saved connection, try:
