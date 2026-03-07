@@ -74,6 +74,7 @@ After the script completes, verify:
 nmcli device status
 nmcli device wifi list --rescan yes
 journalctl -k -b | grep -E 'MT7927 raw CHIPID|WM Firmware Version|renamed from wlan0'
+./scripts/validate_wifi_path.sh wlo1
 ```
 
 Expected result:
@@ -111,6 +112,50 @@ sudo ./scripts/rollback_mt7927_ubuntu_fix.sh
   - end-to-end installer
 - `scripts/rollback_mt7927_ubuntu_fix.sh`
   - restore original Ubuntu modules
+- `scripts/validate_wifi_path.sh`
+  - validate that the Wi-Fi interface itself, not some other default route, is
+    carrying traffic
+
+## Troubleshooting
+
+If the adapter associates, gets DHCP, and still looks "broken", check these in
+order:
+
+1. Confirm the Wi-Fi path, not just link state:
+
+```bash
+./scripts/validate_wifi_path.sh wlo1
+```
+
+2. If Ethernet is also connected on the same LAN, disconnect it while testing:
+
+```bash
+nmcli device disconnect enp6s0
+```
+
+This matters because a wired default route can mask whether Wi-Fi is actually
+working, and having both interfaces active on the same subnet can trigger IP
+conflict or ARP confusion during testing. On the validated machine this showed up
+in NetworkManager as a conflict on the Wi-Fi lease while Ethernet was also active
+on the same LAN.
+
+3. Apply the per-connection tuning:
+
+```bash
+nmcli connection modify <ssid> connection.auth-retries 3
+nmcli connection modify <ssid> 802-11-wireless.powersave 2
+nmcli connection down <ssid>
+nmcli connection up <ssid>
+```
+
+4. Validate with more than ICMP:
+
+- ping the local gateway
+- resolve DNS on the Wi-Fi interface
+- fetch a real HTTP endpoint over the Wi-Fi interface
+
+The validated system could complete WPA2 auth, DHCP, DNS, and HTTP successfully
+even when public ICMP still showed intermittent loss.
 
 ## Notes
 
@@ -121,6 +166,13 @@ sudo ./scripts/rollback_mt7927_ubuntu_fix.sh
 - Secure Boot was disabled on the validated machine. If Secure Boot is enabled on
   your system, unsigned modules may need enrollment or signing changes.
 - The fix path here focuses on Wi-Fi. Bluetooth is intentionally left alone.
+- The validated system still showed some intermittent ICMP loss to public IPs.
+  That appears consistent with the known MT7927 retry/retransmission weakness in
+  the current firmware/driver stack and is not a reliable indicator that the
+  Wi-Fi link is unusable.
+- Simultaneous Ethernet and Wi-Fi on the same IPv4 subnet can produce misleading
+  results even when the Wi-Fi connection is healthy. Treat gateway reachability
+  and interface-bound HTTP traffic as stronger signals than public ICMP alone.
 
 ## High-Level Explanation
 
