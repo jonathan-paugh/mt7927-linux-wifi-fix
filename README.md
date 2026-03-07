@@ -8,6 +8,8 @@ The repository contains:
 
 - a vendored patched MT7927 driver source snapshot under `vendor/`
 - an end-to-end installer that builds and installs that local source tree
+- a firmware installer that extracts the required MT6639 Wi-Fi blobs from a
+  user-supplied Windows package or `mtkwlan.dat`
 - a rollback script that restores the previous module files
 - a validation script that confirms traffic is actually leaving over the Wi-Fi
   interface
@@ -33,6 +35,10 @@ This fix was validated on a live system with:
 
 The repo is intended to be usable by someone starting from a fresh Ubuntu
 install, not only on the original test machine.
+
+It does not rely on the earlier `wifi_module` attempt. The only external input a
+fresh user still needs is a Windows MT7927 driver package to extract the
+required MT6639 firmware, because those blobs are not redistributed here.
 
 ## Symptoms
 
@@ -102,6 +108,9 @@ This repository fixes all of the remaining gaps:
   - overview, scope, quick start, and troubleshooting summary
 - `INSTALL.md`
   - full installation guide for a fresh machine
+- `FIRMWARE.md`
+  - how to extract and install the required MT6639 Wi-Fi firmware from a
+    user-supplied Windows package
 - `HISTORY.md`
   - what existed before this repo, and how this fix differs from the earlier
     non-working attempt
@@ -112,6 +121,10 @@ This repository fixes all of the remaining gaps:
   - vendored patched driver source tree used by the installer
 - `scripts/setup_mt7927_ubuntu_fix.sh`
   - one-command installer
+- `scripts/install_mt7927_firmware.sh`
+  - extract and install the required MT6639 Wi-Fi firmware
+- `scripts/extract_mt7927_firmware.py`
+  - extraction helper for archives, raw `mtkwlan.dat`, or extracted folders
 - `scripts/rollback_mt7927_ubuntu_fix.sh`
   - restore the previous module state
 - `scripts/validate_wifi_path.sh`
@@ -148,12 +161,12 @@ the machine.
 Run:
 
 ```bash
-sudo ./scripts/setup_mt7927_ubuntu_fix.sh
+sudo FIRMWARE_SOURCE=/path/to/windows-driver-package ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
 
 For the full walkthrough, including prerequisites, rollback, and the local
-source-tree layout, see
-[`INSTALL.md`](INSTALL.md).
+source-tree layout, see [`INSTALL.md`](INSTALL.md). Firmware-specific details are
+in [`FIRMWARE.md`](FIRMWARE.md).
 
 After the script completes, verify:
 
@@ -237,6 +250,9 @@ even when public ICMP still showed intermittent loss.
 - This repository targets Ubuntu `24.04` with kernel `6.14.x`.
 - The setup script installs `dkms`, kernel headers, `zstd`, `curl`, `python3`,
   and other build prerequisites if needed.
+- The required MT6639 Wi-Fi firmware is not shipped in this repository. Instead,
+  the repo includes a documented extraction/install flow from a user-supplied
+  Windows MT7927 driver package.
 - The script keeps backups as `*.orig-codex` beside the replaced modules.
 - Secure Boot was disabled on the validated machine. If Secure Boot is enabled on
   your system, unsigned modules may need enrollment or signing changes.

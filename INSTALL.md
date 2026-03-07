@@ -13,6 +13,11 @@ The installer therefore does not depend on an earlier local `wifi_module`
 attempt, and it does not need to fetch the MT7927 driver tree from GitHub at
 install time.
 
+The one external input you still need is a Windows MT7927 driver package, raw
+`mtkwlan.dat`, or extracted Windows driver directory so the required MT6639
+firmware can be installed locally. The repository includes the extraction and
+install scripts for that flow; it does not redistribute the firmware blobs.
+
 Instead, the installer:
 
 1. copies the vendored patched driver tree into `/usr/src/mediatek-mt7927-2.4`
@@ -30,6 +35,8 @@ plain DKMS location in `updates/dkms`.
   kernel modules.
 - Have temporary internet access for `apt` package installation if the required
   build dependencies are not already present. Ethernet or USB tethering is fine.
+- Obtain a Windows MT7927 driver package that contains `mtkwlan.dat`, or extract
+  that file from your vendor-supplied package ahead of time.
 - Confirm the device is the expected one:
 
 ```bash
@@ -43,21 +50,21 @@ Clone the repository and run the installer:
 ```bash
 git clone https://github.com/MarcEspuna/mt7927-linux-wifi-fix.git
 cd mt7927-linux-wifi-fix
-sudo ./scripts/setup_mt7927_ubuntu_fix.sh
+sudo FIRMWARE_SOURCE=/path/to/windows-driver-package ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
 
 If the machine uses a different kernel than the currently running one, you can
 override it:
 
 ```bash
-sudo KVER=<kernel-version> ./scripts/setup_mt7927_ubuntu_fix.sh
+sudo KVER=<kernel-version> FIRMWARE_SOURCE=/path/to/windows-driver-package ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
 
 If you intentionally want to prepare another root filesystem or package the
 driver tree on a machine that does not currently have the hardware present:
 
 ```bash
-sudo SKIP_HW_CHECK=1 ./scripts/setup_mt7927_ubuntu_fix.sh
+sudo SKIP_HW_CHECK=1 FIRMWARE_SOURCE=/path/to/windows-driver-package ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
 
 ## What To Expect
@@ -65,6 +72,8 @@ sudo SKIP_HW_CHECK=1 ./scripts/setup_mt7927_ubuntu_fix.sh
 The installer will:
 
 - install build dependencies with `apt`
+- install the required MT6639 Wi-Fi firmware from your supplied Windows package,
+  `mtkwlan.dat`, or extracted directory if it is not already present
 - copy the vendored source tree from `vendor/mediatek-mt7927-2.4`
 - install that source tree into `/usr/src/mediatek-mt7927-2.4`
 - build and install the DKMS package
@@ -73,6 +82,15 @@ The installer will:
 
 The compatibility changes are already present in the vendored tree. The patch
 file is kept in the repo only as a reference diff.
+
+If you prefer to install firmware as a separate explicit step first, use:
+
+```bash
+./scripts/install_mt7927_firmware.sh /path/to/windows-driver-package
+sudo ./scripts/setup_mt7927_ubuntu_fix.sh
+```
+
+See [`FIRMWARE.md`](FIRMWARE.md) for accepted input formats and details.
 
 ## Verify
 

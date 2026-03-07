@@ -8,9 +8,12 @@ Usage: sudo ./scripts/setup_mt7927_ubuntu_fix.sh
 Optional environment variables:
   KVER=<kernel-version>     Build/install for a specific kernel.
   SOURCE_TREE=<path>        Override the local patched driver source tree.
+  FIRMWARE_SOURCE=<path>    Install missing MT6639 firmware from a Windows package,
+                            raw mtkwlan.dat, or extracted directory.
   SKIP_HW_CHECK=1           Skip the MT7927 hardware presence check.
 
 This installer:
+  - installs the required MT6639 Wi-Fi firmware if missing
   - copies the vendored patched MT7927 driver source tree into /usr/src
   - builds and installs the driver through DKMS
   - overlays the resulting modules into /lib/modules/<kernel>/updates/mt76
@@ -25,7 +28,10 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SOURCE_TREE="${SOURCE_TREE:-${REPO_ROOT}/vendor/${PKG_NAME}-${PKG_VER}}"
 INSTALL_ROOT="/usr/src/${PKG_NAME}-${PKG_VER}"
 MODULE_ROOT="/lib/modules/${KVER}"
+FIRMWARE_SOURCE="${FIRMWARE_SOURCE:-}"
 SKIP_HW_CHECK="${SKIP_HW_CHECK:-0}"
+FW_PATCH_PATH="/lib/firmware/mediatek/mt7927/WIFI_MT6639_PATCH_MCU_2_1_hdr.bin"
+FW_RAM_PATH="/lib/firmware/mediatek/mt7927/WIFI_RAM_CODE_MT6639_2_1.bin"
 
 require_cmd() {
 	command -v "$1" >/dev/null 2>&1 || {
@@ -65,6 +71,10 @@ backup_and_replace() {
 	run_sudo sh -c "zstd -d -c '${src_zst}' > '${dst_ko}'"
 }
 
+firmware_present() {
+	[[ -f "${FW_PATCH_PATH}" && -f "${FW_RAM_PATH}" ]]
+}
+
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 	usage
 	exit 0
@@ -87,6 +97,23 @@ run_sudo apt-get install -y \
 	linux-headers-"${KVER}" \
 	python3 \
 	zstd
+
+if ! firmware_present; then
+	if [[ -n "${FIRMWARE_SOURCE}" ]]; then
+		"${SCRIPT_DIR}/install_mt7927_firmware.sh" "${FIRMWARE_SOURCE}"
+	else
+		echo "Missing MT6639 Wi-Fi firmware:" >&2
+		echo "  ${FW_PATCH_PATH}" >&2
+		echo "  ${FW_RAM_PATH}" >&2
+		echo >&2
+		echo "Provide a Windows MT7927 driver package, raw mtkwlan.dat, or extracted directory via:" >&2
+		echo "  sudo FIRMWARE_SOURCE=/path/to/windows-driver-package ./scripts/setup_mt7927_ubuntu_fix.sh" >&2
+		echo >&2
+		echo "Or install firmware first with:" >&2
+		echo "  ./scripts/install_mt7927_firmware.sh /path/to/windows-driver-package" >&2
+		exit 1
+	fi
+fi
 
 if [[ ! -d "${SOURCE_TREE}" ]]; then
 	echo "missing source tree: ${SOURCE_TREE}" >&2
