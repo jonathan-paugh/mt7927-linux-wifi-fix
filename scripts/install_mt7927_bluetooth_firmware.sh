@@ -6,7 +6,7 @@ usage() {
 Usage: ./scripts/install_mt7927_bluetooth_firmware.sh <windows-driver-archive|mtkbt.dat|mtkwlan.dat|extracted-dir>
 
 Installs the MT7927 / MT6639 Bluetooth firmware blob required by the vendored
-Bluetooth fix on the bluetooth-exploration branch.
+Bluetooth fix in this repository.
 
 Optional environment variables:
   FIRMWARE_ROOT=<path>   Override the firmware root (default: /lib/firmware).
