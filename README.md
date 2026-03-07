@@ -14,8 +14,8 @@ It was validated on:
 
 ## Symptoms
 
-On stock Ubuntu, the kernel sees the adapter and binds `mt7925e`, but no Wi-Fi
-interface appears. Typical logs look like:
+On the affected machine, the kernel sees the adapter and binds `mt7925e`, but
+Wi-Fi initialization fails. Typical logs look like:
 
 - `Failed to get patch semaphore`
 - `hardware init failed`
@@ -29,21 +29,34 @@ You will usually see:
 
 ## Root Cause
 
-The problem is not "no Linux driver exists".
+The situation on this machine had three distinct layers, and the earlier README
+collapsed them together too aggressively:
 
-The stock Ubuntu driver stack can detect the hardware, but the packaged `mt76`
-driver set in `/lib/modules/<kernel>/updates/mt76` is too old for this MT7927
-variant and fails during firmware bring-up. A maintained out-of-tree MT7927 DKMS
-project exists, but on Ubuntu `6.14` it needs a few compatibility shims before it
-will build cleanly. On top of that, Ubuntu's module search order prefers
-`updates/mt76` over a plain DKMS install in `updates/dkms`, so a successful DKMS
-build alone is not enough.
+1. Stock Ubuntu's in-tree `mt7925e` module was missing MT7927 support.
+2. This machine already had an earlier custom `wifi_module` backport installed in
+   `/lib/modules/<kernel>/updates/mt76`.
+3. That earlier custom stack still failed during firmware bring-up, so Wi-Fi
+   never came up.
 
-This repository fixes all three parts:
+The evidence for that distinction is concrete:
 
-1. Start from `jetm/mediatek-mt7927-dkms`.
-2. Apply a small Ubuntu `6.14` compatibility patch and build Wi-Fi-only modules.
-3. Overlay the resulting modules into Ubuntu's preferred `updates/mt76` path.
+- Stock Ubuntu's signed in-tree `mt7925e.ko.zst` only advertises PCI aliases for
+  `14c3:0717` and `14c3:7925`, not `14c3:7927`.
+- The older custom module previously installed on this machine did advertise
+  `14c3:7927` and MT6639 firmware names, which matches the earlier local project
+  in `a separate local wifi_module working directory`.
+- That older custom stack still produced repeated `Failed to get patch semaphore`
+  and `hardware init failed` logs during firmware download.
+
+So this repository is not merely "patching stock Linux support". It replaces an
+already-existing but incomplete MT7927 backport with a newer working one.
+
+This repository fixes all of the remaining gaps:
+
+1. Start from `jetm/mediatek-mt7927-dkms`, which is newer than the earlier local
+   backport attempt.
+2. Apply Ubuntu `6.14` compatibility changes and build Wi-Fi-only modules.
+3. Install the new modules where Ubuntu will actually prefer them at load time.
 
 ## What The Fix Changes
 
@@ -59,6 +72,32 @@ This repository fixes all three parts:
 - Backs up Ubuntu's packaged module files and replaces them with the patched
   versions.
 - Refreshes `depmod` and `initramfs`.
+
+## Historical Context
+
+Before this repository existed, the machine already had a serious in-progress
+attempt under `a separate local wifi_module working directory`.
+
+That earlier project matters because it means the final fix here was not starting
+from zero. It had already:
+
+- patched the `mt76/mt7925e` stack to bind to PCI ID `14c3:7927`
+- installed custom modules into `/lib/modules/<kernel>/updates/mt76`
+- added MT6639 firmware handling
+- documented the failing firmware-download path in `STATUS.md` and
+  `diag/install-last.log`
+
+Its failure mode was still the same critical wall:
+
+- driver binds
+- hardware registers are reachable
+- firmware download starts
+- `PATCH_SEM_CONTROL` / patch semaphore times out
+- initialization aborts before a Wi-Fi interface is registered
+
+This repository's working result therefore should be understood as a replacement
+for that earlier non-working backport, not as the first ever MT7927 experiment on
+the machine.
 
 ## Quick Start
 
@@ -176,15 +215,17 @@ even when public ICMP still showed intermittent loss.
 
 ## High-Level Explanation
 
-At a high level, the fix worked because the hardware was never missing from
-Linux. The kernel already knew the PCI device and tried to drive it. The failure
-was in the firmware handshake during early initialization, which pointed to a
-driver support gap rather than missing detection.
+At a high level, the fix worked because the earlier custom MT7927 driver attempt
+had already proven the basic direction: this card wants an `mt7925e`-family
+driver with MT7927/MT6639-specific support, not a completely unrelated Linux
+driver. The remaining failure was that the older backport still stalled during
+firmware initialization.
 
-The solution was to replace Ubuntu's older `mt76/mt7925e` implementation with a
-newer MT7927-capable one, then backport that code just enough to compile on
-Ubuntu's `6.14` kernel. Once that patched module stack actually became the one
-the system loaded, firmware initialization succeeded and the adapter registered
+The working fix replaced that older custom stack with a newer MT7927-capable
+driver base, backported the necessary Ubuntu `6.14` kernel API adjustments, and
+made sure the resulting modules were installed in the exact `updates/mt76` path
+that Ubuntu prefers over the in-tree copy. Once that newer replacement won the
+module load order, firmware initialization completed and the adapter registered
 as `wlo1`.
 
 ## Upstream Base And References
