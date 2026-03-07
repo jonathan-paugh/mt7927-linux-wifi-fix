@@ -1,8 +1,18 @@
 # MT7927 / MT7925E Wi-Fi Fix For Ubuntu 24.04
 
-This repository documents and automates a working Linux fix for machines that ship
-with the MediaTek MT7927 combo module and expose the Wi-Fi side as PCI ID
-`14c3:7927` through the `mt7925e` driver.
+This repository packages a working Wi-Fi fix for machines that ship with the
+MediaTek MT7927 combo module and expose the Wi-Fi side as PCI ID `14c3:7927`
+through the `mt7925e` driver.
+
+The repository contains:
+
+- an end-to-end installer that fetches the upstream MT7927 DKMS source,
+  applies the Ubuntu `6.14` compatibility patch, builds it, and installs it
+- a rollback script that restores the previous module files
+- a validation script that confirms traffic is actually leaving over the Wi-Fi
+  interface
+- installation and troubleshooting documentation for reproducing the fix on
+  another machine
 
 It was validated on:
 
@@ -11,6 +21,18 @@ It was validated on:
 - Wi-Fi device `14c3:7927`
 - Bluetooth USB device `0489:e0fa`
 - real WPA2 association, DHCP lease, DNS resolution, and HTTP traffic on `wlo1`
+
+## Status
+
+This fix was validated on a live system with:
+
+- successful WPA2 association
+- DHCP lease acquisition
+- DNS resolution on `wlo1`
+- HTTP traffic explicitly bound to `wlo1`
+
+The repo is intended to be usable by someone starting from a fresh Ubuntu
+install, not only on the original test machine.
 
 ## Symptoms
 
@@ -73,6 +95,24 @@ This repository fixes all of the remaining gaps:
   versions.
 - Refreshes `depmod` and `initramfs`.
 
+## Repository Layout
+
+- `README.md`
+  - overview, scope, quick start, and troubleshooting summary
+- `INSTALL.md`
+  - full installation guide for a fresh machine
+- `HISTORY.md`
+  - what existed before this repo, and how this fix differs from the earlier
+    non-working attempt
+- `patches/ubuntu-6.14-mt7927-wifi-only.patch`
+  - Ubuntu `6.14` compatibility layer applied to the upstream MT7927 DKMS tree
+- `scripts/setup_mt7927_ubuntu_fix.sh`
+  - one-command installer
+- `scripts/rollback_mt7927_ubuntu_fix.sh`
+  - restore the previous module state
+- `scripts/validate_wifi_path.sh`
+  - verify that Wi-Fi, not some other default route, is carrying traffic
+
 ## Historical Context
 
 Before this repository existed, the machine already had a serious in-progress
@@ -106,6 +146,9 @@ Run:
 ```bash
 sudo ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
+
+For the full walkthrough, including prerequisites and rollback, see
+[`INSTALL.md`](INSTALL.md).
 
 After the script completes, verify:
 
@@ -142,18 +185,6 @@ To restore the original Ubuntu modules:
 ```bash
 sudo ./scripts/rollback_mt7927_ubuntu_fix.sh
 ```
-
-## Files
-
-- `patches/ubuntu-6.14-mt7927-wifi-only.patch`
-  - compatibility patch applied to the upstream MT7927 DKMS source tree
-- `scripts/setup_mt7927_ubuntu_fix.sh`
-  - end-to-end installer
-- `scripts/rollback_mt7927_ubuntu_fix.sh`
-  - restore original Ubuntu modules
-- `scripts/validate_wifi_path.sh`
-  - validate that the Wi-Fi interface itself, not some other default route, is
-    carrying traffic
 
 ## Troubleshooting
 
@@ -199,6 +230,8 @@ even when public ICMP still showed intermittent loss.
 ## Notes
 
 - This repository targets Ubuntu `24.04` with kernel `6.14.x`.
+- The installer fetches the upstream MT7927 DKMS source from GitHub at install
+  time, so you need temporary working internet during setup.
 - The setup script installs `dkms`, kernel headers, `zstd`, `curl`, `python3`,
   `git`, and `patch` if needed.
 - The script keeps backups as `*.orig-codex` beside the replaced modules.
@@ -232,3 +265,6 @@ as `wlo1`.
 
 - https://github.com/jetm/mediatek-mt7927-dkms
 - https://github.com/openwrt/mt76/issues/927
+
+Additional background for the earlier local attempt is summarized in
+[`HISTORY.md`](HISTORY.md).

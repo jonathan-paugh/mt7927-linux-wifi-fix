@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+	cat <<'EOF'
+Usage: sudo ./scripts/rollback_mt7927_ubuntu_fix.sh
+
+Restores any *.orig-codex module backups created by the installer, removes the
+MT7927 DKMS package, refreshes depmod/initramfs, and reloads mt7925e.
+EOF
+	exit 0
+fi
+
 KVER="${KVER:-$(uname -r)}"
 PKG_NAME="mediatek-mt7927"
 PKG_VER="2.4"

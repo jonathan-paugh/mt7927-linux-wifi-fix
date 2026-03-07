@@ -1,6 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+usage() {
+	cat <<'EOF'
+Usage: sudo ./scripts/setup_mt7927_ubuntu_fix.sh
+
+Optional environment variables:
+  KVER=<kernel-version>     Build/install for a specific kernel.
+  UPSTREAM_REPO=<git-url>   Override the upstream MT7927 DKMS repository.
+  WORKDIR=<path>            Override the temporary clone/build directory.
+  SKIP_HW_CHECK=1           Skip the MT7927 hardware presence check.
+
+This installer:
+  - clones the upstream MT7927 DKMS project
+  - installs its source tree into /usr/src
+  - applies the Ubuntu 6.14 compatibility patch from this repo
+  - builds and installs the driver through DKMS
+  - overlays the resulting modules into /lib/modules/<kernel>/updates/mt76
+EOF
+}
+
 KVER="${KVER:-$(uname -r)}"
 PKG_NAME="mediatek-mt7927"
 PKG_VER="2.4"
@@ -11,6 +30,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PATCH_FILE="${REPO_ROOT}/patches/ubuntu-6.14-mt7927-wifi-only.patch"
 INSTALL_ROOT="/usr/src/${PKG_NAME}-${PKG_VER}"
 MODULE_ROOT="/lib/modules/${KVER}"
+SKIP_HW_CHECK="${SKIP_HW_CHECK:-0}"
 
 require_cmd() {
 	command -v "$1" >/dev/null 2>&1 || {
@@ -22,6 +42,19 @@ require_cmd() {
 run_sudo() {
 	echo "+ $*"
 	sudo "$@"
+}
+
+have_mt7927() {
+	local devpath
+
+	for devpath in /sys/bus/pci/devices/*; do
+		[[ -f "${devpath}/vendor" && -f "${devpath}/device" ]] || continue
+		if [[ "$(cat "${devpath}/vendor")" == "0x14c3" && "$(cat "${devpath}/device")" == "0x7927" ]]; then
+			return 0
+		fi
+	done
+
+	return 1
 }
 
 backup_and_replace() {
@@ -37,10 +70,21 @@ backup_and_replace() {
 	run_sudo sh -c "zstd -d -c '${src_zst}' > '${dst_ko}'"
 }
 
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+	usage
+	exit 0
+fi
+
 require_cmd git
 require_cmd patch
 require_cmd zstd
 require_cmd sudo
+
+if [[ "${SKIP_HW_CHECK}" != "1" ]] && ! have_mt7927; then
+	echo "No MT7927 PCI device (14c3:7927) detected." >&2
+	echo "If you are preparing another root filesystem intentionally, rerun with SKIP_HW_CHECK=1." >&2
+	exit 1
+fi
 
 run_sudo apt-get update
 run_sudo apt-get install -y \
@@ -110,4 +154,3 @@ echo "Verification:"
 nmcli device status || true
 echo
 journalctl -k -b --no-pager | grep -E 'MT7927 raw CHIPID|WM Firmware Version|renamed from wlan0' | tail -n 10 || true
-
