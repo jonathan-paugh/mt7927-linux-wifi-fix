@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Sat, 7 Mar 2026 00:00:00 +0000
+Subject: [PATCH] wifi: mt7927: default to low-latency PM policy
+
+Disable runtime PM and deep sleep by default for MT7927 PCIe devices because
+they materially increase interactive latency on the validated machine. Also fix
+the 5 GHz HT A-MPDU density assignment so the 5 GHz band capability is updated
+instead of writing the 2.4 GHz field twice.
+---
+ mt76/mt7925/init.c | 18 +++++++++++++++---
+ 1 file changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/mt76/mt7925/init.c b/mt76/mt7925/init.c
+index 246b4a1..364ebda 100644
+--- a/mt76/mt7925/init.c
++++ b/mt76/mt7925/init.c
+@@ -243,10 +243,22 @@ int mt7925_register_device(struct mt792x_dev *dev)
+ 	dev->pm.stats.last_wake_event = jiffies;
+ 	dev->pm.stats.last_doze_event = jiffies;
+ 	if (!mt76_is_usb(&dev->mt76)) {
+-		dev->pm.enable_user = true;
+-		dev->pm.enable = true;
+-		dev->pm.ds_enable_user = true;
+-		dev->pm.ds_enable = true;
++		/* MT7927 still shows materially worse interactive latency when
++		 * runtime PM and deep sleep are left enabled by default.
++		 * Keep the driver in low-latency mode unless the user opts in
++		 * later through debugfs.
++		 */
++		if (is_mt7927(&dev->mt76)) {
++			dev->pm.enable_user = false;
++			dev->pm.enable = false;
++			dev->pm.ds_enable_user = false;
++			dev->pm.ds_enable = false;
++		} else {
++			dev->pm.enable_user = true;
++			dev->pm.enable = true;
++			dev->pm.ds_enable_user = true;
++			dev->pm.ds_enable = true;
++		}
+ 	}
+@@ -271,7 +283,7 @@ int mt7925_register_device(struct mt792x_dev *dev)
+ 	dev->mphy.sband_5g.sband.ht_cap.cap |=
+ 			IEEE80211_HT_CAP_LDPC_CODING |
+ 			IEEE80211_HT_CAP_MAX_AMSDU;
+-	dev->mphy.sband_2g.sband.ht_cap.ampdu_density =
++	dev->mphy.sband_5g.sband.ht_cap.ampdu_density =
+ 			IEEE80211_HT_MPDU_DENSITY_1;
+ 	dev->mphy.sband_5g.sband.vht_cap.cap |=
+ 			IEEE80211_VHT_CAP_MAX_MPDU_LENGTH_11454 |
+-- 
+2.45.0

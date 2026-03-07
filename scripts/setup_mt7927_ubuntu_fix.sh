@@ -17,6 +17,7 @@ This installer:
   - copies the vendored patched MT7927 driver source tree into /usr/src
   - builds and installs the driver through DKMS
   - overlays the resulting modules into /lib/modules/<kernel>/updates/mt76
+  - installs low-latency NetworkManager Wi-Fi defaults
 EOF
 }
 
@@ -43,6 +44,15 @@ require_cmd() {
 run_sudo() {
 	echo "+ $*"
 	sudo "$@"
+}
+
+install_nm_wifi_defaults() {
+	run_sudo mkdir -p /etc/NetworkManager/conf.d
+	cat <<'EOF' | run_sudo tee /etc/NetworkManager/conf.d/90-mt7927-wifi.conf >/dev/null
+[connection]
+wifi.powersave=2
+EOF
+	run_sudo systemctl reload NetworkManager || true
 }
 
 have_mt7927() {
@@ -94,6 +104,7 @@ run_sudo apt-get install -y \
 	build-essential \
 	curl \
 	dkms \
+	iw \
 	linux-headers-"${KVER}" \
 	python3 \
 	zstd
@@ -119,6 +130,8 @@ if [[ ! -d "${SOURCE_TREE}" ]]; then
 	echo "missing source tree: ${SOURCE_TREE}" >&2
 	exit 1
 fi
+
+install_nm_wifi_defaults
 
 run_sudo rm -rf "${INSTALL_ROOT}"
 run_sudo mkdir -p "$(dirname "${INSTALL_ROOT}")"
@@ -160,5 +173,7 @@ sleep 5
 echo
 echo "Verification:"
 nmcli device status || true
+echo
+iw dev || true
 echo
 journalctl -k -b --no-pager | grep -E 'MT7927 raw CHIPID|WM Firmware Version|renamed from wlan0' | tail -n 10 || true

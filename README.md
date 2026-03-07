@@ -1,135 +1,84 @@
-# MT7927 Linux Wi-Fi And Bluetooth Fix For Ubuntu 24.04
+# MT7927 Wi-Fi Fix For Ubuntu 24.04
 
-This repository packages the working Linux-side fix we used for the MediaTek
-MT7927 / MT6639 combo module on Ubuntu `24.04` with kernel `6.14.x`.
+This repository packages the working Linux-side Wi-Fi fix we used for the
+MediaTek MT7927 / MT6639 module on Ubuntu `24.04` with kernel `6.14.x`.
+It installs a patched local `mt76` / `mt7925e` source tree and extracts the
+required MT6639 Wi-Fi firmware from a vendor Windows package.
 
-What is in this repo:
+Important: the Windows package is used only as a firmware source. This repo
+does not run or port the Windows driver.
 
-- patched Linux Wi-Fi driver source for `mt76` / `mt7925e`
-- patched Linux Bluetooth modules for `btusb` / `btmtk`
-- installer, rollback, and validation scripts
-- firmware extraction helpers that pull the required MT6639 blobs from a vendor
-  Windows package
-
-Important: the Windows package is only used as a firmware source. This repo does
-not run or port the Windows driver.
-
-## Validated State
+## Current State
 
 Validated on the original test machine:
 
 - Ubuntu `24.04`
 - kernel `6.14.0-37-generic`
-- Wi-Fi device `14c3:7927`
-- Bluetooth USB device `0489:e0fa`
-
-Validated Wi-Fi behavior:
-
+- Wi-Fi PCI device `14c3:7927`
 - interface created as `wlo1`
 - WPA2 association
 - DHCP lease
 - DNS resolution
 - HTTP traffic bound to `wlo1`
 
-Validated Bluetooth behavior:
+Current low-latency defaults in this repo:
 
-- `hci0` comes up with a real public address
-- `bluetoothctl show` reports a default controller
-- repeated `bluetoothctl scan on` discovery works
-- setup, rollback, and re-setup all work from the command-line scripts
+- PCIe ASPM is disabled for MT7927
+- MT7927 runtime PM is disabled by default
+- MT7927 deep sleep is disabled by default
+- NetworkManager Wi-Fi powersave is disabled globally
 
-Not yet fully validated:
+On the validated machine, disabling MT7927 runtime PM and deep sleep reduced
+gateway RTT from roughly `4.9 ms avg / 16.8 ms max` to roughly
+`1.7 ms avg / 4.2 ms max` during the same session.
 
-- long-term Bluetooth pairing stability
-- Bluetooth audio quality and resume behavior
+Still not broadly validated:
+
 - kernels outside Ubuntu `24.04` / `6.14.x`
+- long-duration soak testing across multiple access points
+- suspend/resume behavior
 
-## Quick Start
-
-Wi-Fi:
+## Install
 
 ```bash
 sudo FIRMWARE_SOURCE=/path/to/vendor-windows-package ./scripts/setup_mt7927_ubuntu_fix.sh
 ```
 
-Bluetooth:
-
-```bash
-sudo FIRMWARE_SOURCE=/path/to/vendor-windows-package ./scripts/setup_mt7927_bluetooth_fix.sh
-```
-
-If you want both, run the Wi-Fi installer first and the Bluetooth installer
-second.
-
 ## Verify
-
-Wi-Fi:
 
 ```bash
 nmcli device status
-nmcli device wifi list --rescan yes
-./scripts/validate_wifi_path.sh wlo1
+iw dev wlo1 link
+sudo ./scripts/validate_wifi_path.sh wlo1
 ```
 
-Bluetooth:
+Healthy signs:
 
-```bash
-hciconfig -a
-bluetoothctl show
-bluetoothctl --timeout 10 scan on
-```
+- `wlo1` stays associated and carries real HTTP traffic
+- `iw dev wlo1 get power_save` reports `off`
+- `sudo ./scripts/validate_wifi_path.sh` shows `runtime-pm=0` and `deep-sleep=0`
+- gateway RTT stays low and stable while browsing
 
-## Repository Layout
+## Useful Context
 
-- `INSTALL.md`: end-to-end install and rollback flow
-- `FIRMWARE.md`: how firmware extraction works and which blobs are required
-- `BLUETOOTH.md`: Bluetooth-specific behavior, verification, and limits
-- `vendor/mediatek-mt7927-2.4`: vendored patched Linux source tree
-- `scripts/setup_mt7927_ubuntu_fix.sh`: Wi-Fi install
-- `scripts/rollback_mt7927_ubuntu_fix.sh`: Wi-Fi rollback
-- `scripts/setup_mt7927_bluetooth_fix.sh`: Bluetooth install
-- `scripts/rollback_mt7927_bluetooth_fix.sh`: Bluetooth rollback
-- `scripts/validate_wifi_path.sh`: confirms traffic is really leaving over Wi-Fi
-
-## Why This Repo Exists
-
-Stock Ubuntu on the validated system had related MediaTek drivers, but not
-working support for this exact MT7927 combination. Wi-Fi either failed during
-firmware bring-up or never exposed a usable interface, and stock Bluetooth left
-`hci0` in a broken zero-address state.
-
-This repo replaces those non-working paths with a newer Linux source base plus
-the Ubuntu `6.14` compatibility changes needed to build and load correctly.
-
-## Wi-Fi Notes
-
-If Wi-Fi associates but traffic still looks broken:
-
-- verify the path with `./scripts/validate_wifi_path.sh wlo1`
-- disconnect Ethernet while testing if both interfaces are on the same LAN
-- if association is flaky, try:
+- If Ethernet is active on the same LAN, disconnect it while validating Wi-Fi.
+- Wi-Fi is installed through DKMS, so it should persist across normal reboots
+  and future kernel updates for this package.
+- The separate Bluetooth fix is expected to persist across normal reboots on
+  the current kernel, but its modules are installed per-kernel and may need the
+  Bluetooth setup script to be rerun after a kernel upgrade.
+- If `iw reg get` still shows `country 00`, fix the regulatory country on the
+  AP/client side before final performance tuning.
+- If association is still flaky on a saved connection, try:
 
 ```bash
 nmcli connection modify "<ssid>" connection.auth-retries 3
-nmcli connection modify "<ssid>" 802-11-wireless.powersave 2
+nmcli connection down "<ssid>"
+nmcli connection up "<ssid>"
 ```
 
 ## Rollback
 
-Wi-Fi:
-
 ```bash
 sudo ./scripts/rollback_mt7927_ubuntu_fix.sh
 ```
-
-Bluetooth:
-
-```bash
-sudo ./scripts/rollback_mt7927_bluetooth_fix.sh
-```
-
-## Sources
-
-- `jetm/mediatek-mt7927-dkms`
-- `openwrt/mt76` issue `#927`
-- `openwrt/mt76` issue `#1061`
