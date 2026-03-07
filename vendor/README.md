@@ -8,7 +8,8 @@ compatibility changes already applied so the installer can build directly from
 the local tree without fetching or patching an upstream source checkout.
 
 This is intentional: the repository is meant to be self-contained for fresh
-installs and must not depend on the earlier local `wifi_module` experiment.
+installs and must not depend on any earlier local `wifi_module` experiment from
+the original development machine.
 
 The reference diff for the local Ubuntu `6.14` compatibility layer is kept in:
 

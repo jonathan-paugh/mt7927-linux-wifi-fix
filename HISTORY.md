@@ -5,7 +5,8 @@ was developed.
 
 ## What Existed Before
 
-An earlier local project lived in `a separate local wifi_module working directory`.
+An earlier local project existed in a separate `wifi_module` working directory on
+the original development machine.
 
 That project had already done meaningful work:
 

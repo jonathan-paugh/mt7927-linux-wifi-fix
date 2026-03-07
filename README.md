@@ -71,8 +71,8 @@ The evidence for that distinction is concrete:
 - Stock Ubuntu's signed in-tree `mt7925e.ko.zst` only advertises PCI aliases for
   `14c3:0717` and `14c3:7925`, not `14c3:7927`.
 - The older custom module previously installed on this machine did advertise
-  `14c3:7927` and MT6639 firmware names, which matches the earlier local project
-  in `a separate local wifi_module working directory`.
+  `14c3:7927` and MT6639 firmware names, which matches the earlier local
+  `wifi_module` project from the original development machine.
 - That older custom stack still produced repeated `Failed to get patch semaphore`
   and `hardware init failed` logs during firmware download.
 
@@ -133,7 +133,7 @@ This repository fixes all of the remaining gaps:
 ## Historical Context
 
 Before this repository existed, the machine already had a serious in-progress
-attempt under `a separate local wifi_module working directory`.
+`wifi_module` attempt in a separate local working directory.
 
 That earlier project matters because it means the final fix here was not starting
 from zero. It had already:

@@ -67,4 +67,4 @@ find /lib/firmware -maxdepth 3 \
 
 - This repo only handles the Wi-Fi firmware path needed for the validated fix.
 - Bluetooth firmware for MT6639 is separate and is not installed by this flow.
-- The extraction helper is [scripts/extract_mt7927_firmware.py](scripts/extract_mt7927_firmware.py).
+- The extraction helper is `scripts/extract_mt7927_firmware.py`.
