@@ -828,7 +828,7 @@ out:
 	return ret;
 }
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
 static int mt7925_config_compat(struct ieee80211_hw *hw, u32 changed)
 {
 	return mt7925_config(hw, 0, changed);
@@ -1283,7 +1283,7 @@ static int mt7925_set_rts_threshold(struct ieee80211_hw *hw, int radio_idx,
 	return 0;
 }
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
 static int mt7925_set_rts_threshold_compat(struct ieee80211_hw *hw, u32 val)
 {
 	return mt7925_set_rts_threshold(hw, 0, val);
@@ -1525,7 +1525,7 @@ mt7925_set_antenna(struct ieee80211_hw *hw, int radio_idx,
 	return 0;
 }
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
 static int mt7925_get_antenna_compat(struct ieee80211_hw *hw,
 				     u32 *tx_ant, u32 *rx_ant)
 {
@@ -2261,7 +2261,7 @@ const struct ieee80211_ops mt7925_ops = {
 	.stop = mt792x_stop,
 	.add_interface = mt7925_add_interface,
 	.remove_interface = mt792x_remove_interface,
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
 	.config = mt7925_config_compat,
 #else
 	.config = mt7925_config,
@@ -2278,7 +2278,7 @@ const struct ieee80211_ops mt7925_ops = {
 	.ipv6_addr_change = mt7925_ipv6_addr_change,
 #endif /* CONFIG_IPV6 */
 	.ampdu_action = mt7925_ampdu_action,
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
 	.set_rts_threshold = mt7925_set_rts_threshold_compat,
 #else
 	.set_rts_threshold = mt7925_set_rts_threshold,
@@ -2294,7 +2294,7 @@ const struct ieee80211_ops mt7925_ops = {
 	.get_tsf = mt792x_get_tsf,
 	.set_tsf = mt792x_set_tsf,
 	.get_survey = mt76_get_survey,
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
 	.get_antenna = mt7925_get_antenna_compat,
 	.set_antenna = mt7925_set_antenna_compat,
 	.set_coverage_class = mt7925_set_coverage_class_compat,
